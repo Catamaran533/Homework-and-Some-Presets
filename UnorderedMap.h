@@ -17,6 +17,7 @@ private:
 
 public:
     UnorderedMap();
+    ~UnorderedMap();
     void insert(const key& new_key, const val& new_val);
     bool contains(const key& new_key) const;
     bool contains(const key& new_key, const val& new_val) const;
@@ -25,6 +26,8 @@ public:
     const val& get(const key& k) const;
     int size() const;
     bool empty() const;
+    void clear();
+    void update(const key& k, const val& new_val);
 };
 
 

@@ -9,6 +9,10 @@ UnorderedMap<key, val>::UnorderedMap() {
 
 
 template<typename key, typename val>
+UnorderedMap<key, val>::~UnorderedMap() = default;
+
+
+template<typename key, typename val>
 int UnorderedMap<key, val>::get_bucket_idx(const key& k, int buckets_cnt) const {
     return hasher(k) % buckets_cnt;
 }
@@ -116,4 +120,24 @@ const val& UnorderedMap<key, val>::get(const key& k) const {
         throw "Error in method get: Impossible to call it if key isn't in map";
     }
     return v[bucket][idx].second;
+}
+
+
+template<typename key, typename val>
+void UnorderedMap<key, val>::clear() {
+    for (auto& bucket : v) {
+        bucket.clear();
+    }
+    count = 0;
+}
+
+
+template<typename key, typename val>
+void UnorderedMap<key, val>::update(const key& k, const val& new_val) {
+    int bucket = get_bucket_idx(k, buckets);
+    int idx = find_idx_in_bucket(k, bucket);
+    if (idx == -1) {
+        throw "Error in method update: Impossible to call it if key isn't in map";
+    }
+    v[bucket][idx].second = new_val;
 }
