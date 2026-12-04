@@ -1,5 +1,6 @@
 #pragma once
 #include <utility>
+#include <vector>
 
 template<typename t>
 class BinSearchTree;
@@ -44,6 +45,7 @@ public:
     void erase(t val);
     t get_root() const;
     t get(const t& val) const;
+    std::vector<t> get_all() const;
 };
 
 #include "BinSearchTree.cpp"

@@ -205,3 +205,18 @@ void UnorderedMap<key, val>::update(const key& k, const val& new_val) {
     }
     v[bucket][idx].value = new_val;
 }
+
+
+template<typename key, typename val>
+std::vector<std::pair<key, val>> UnorderedMap<key, val>::get_all() const {
+    std::vector<std::pair<key, val>> ans;
+    for (int i = 0; i < buckets; i += 1) {
+        for (const auto& elem : v[i]) {
+            ans.push_back({elem.k, elem.value});
+        }
+        for (const auto& elem : trees[i].get_all()) {
+            ans.push_back({elem.k, elem.value});
+        }
+    }
+    return ans;
+}

@@ -52,6 +52,7 @@ public:
     bool empty() const;
     void clear();
     void update(const key& k, const val& new_val);
+    std::vector<std::pair<key, val>> get_all() const;
 };
 
 

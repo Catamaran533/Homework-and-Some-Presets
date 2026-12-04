@@ -170,3 +170,22 @@ t BinSearchTree<t>::get(const t& val) const {
     }
     return node->x;
 }
+
+template<typename t>
+std::vector<t> BinSearchTree<t>::get_all() const {
+    std::vector<Node<t>*> nodes;
+    if (root != nullptr) {
+        nodes.push_back(root);
+    }
+    std::vector<t> ans;
+    for (int i = 0; i < (int)(nodes.size()); i++) {
+        ans.push_back(nodes[i]->x);
+        if (nodes[i]->l != nullptr) {
+            nodes.push_back(nodes[i]->l);
+        }
+        if (nodes[i]->r != nullptr) {
+            nodes.push_back(nodes[i]->r);
+        }
+    }
+    return ans;
+}
