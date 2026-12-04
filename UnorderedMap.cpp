@@ -5,6 +5,8 @@
 template<typename key, typename val>
 UnorderedMap<key, val>::UnorderedMap() {
     v.resize(buckets);
+    trees = std::vector<BinSearchTree<Elem>>(buckets);
+    tree_sizes.resize(buckets);
 }
 
 
@@ -21,7 +23,7 @@ int UnorderedMap<key, val>::get_bucket_idx(const key& k, int buckets_cnt) const 
 template<typename key, typename val>
 int UnorderedMap<key, val>::find_idx_in_bucket(const key& k, int bucket) const {
     for (int i = 0; i < (int)(v[bucket].size()); i++) {
-        if (v[bucket][i].first == k) {
+        if (v[bucket][i].k == k) {
             return i;
         }
     }
@@ -32,55 +34,108 @@ int UnorderedMap<key, val>::find_idx_in_bucket(const key& k, int bucket) const {
 template<typename key, typename val>
 void UnorderedMap<key, val>::rebuild() {
     int new_buckets = buckets * 2;
-    std::vector<std::vector<std::pair<key, val>>> new_v(new_buckets);
+    std::vector<std::vector<Elem>> new_v(new_buckets);
     for (int i = 0; i < buckets; i++) {
+        if (tree_sizes[i] > 0) {
+            make_vector(i);
+        }
         for (const auto& p : v[i]) {
-            new_v[get_bucket_idx(p.first, new_buckets)].push_back(p);
+            new_v[get_bucket_idx(p.k, new_buckets)].push_back(p);
         }
     }
     v = std::move(new_v);
     buckets = new_buckets;
+    trees = std::vector<BinSearchTree<Elem>>(buckets);
+    tree_sizes.assign(buckets, 0);
+    for (int i = 0; i < buckets; i++) {
+        if (v[i].size() > 8) {
+            make_tree(i);
+        }
+    }
+}
+
+
+template<typename key, typename val>
+void UnorderedMap<key, val>::make_tree(int bucket) {
+    for (const auto& p : v[bucket]) {
+        trees[bucket].insert(p);
+    }
+    tree_sizes[bucket] = v[bucket].size();
+    v[bucket].clear();
+}
+
+
+template<typename key, typename val>
+void UnorderedMap<key, val>::make_vector(int bucket) {
+    while (tree_sizes[bucket] > 0) {
+        Elem e = trees[bucket].get_root();
+        v[bucket].push_back(e);
+        trees[bucket].erase(e);
+        tree_sizes[bucket] -= 1;
+    }
 }
 
 
 template<typename key, typename val>
 void UnorderedMap<key, val>::insert(const key& new_key, const val& new_val) {
-    int bucket = get_bucket_idx(new_key, buckets);
-    int idx = find_idx_in_bucket(new_key, bucket);
-    if (idx != -1) {
-        v[bucket][idx].second = new_val;
+    if (contains(new_key)) {
+        update(new_key, new_val);
         return;
     }
     if (count >= buckets) {
         rebuild();
-        bucket = get_bucket_idx(new_key, buckets);
     }
-    v[bucket].push_back({new_key, new_val});
+    int bucket = get_bucket_idx(new_key, buckets);
+    if (tree_sizes[bucket] > 0) {
+        trees[bucket].insert(Elem{new_key, new_val});
+        tree_sizes[bucket] += 1;
+    } else {
+        v[bucket].push_back({new_key, new_val});
+        if (v[bucket].size() > 8) {
+            make_tree(bucket);
+        }
+    }
     count += 1;
 }
 
 
 template<typename key, typename val>
 bool UnorderedMap<key, val>::contains(const key& new_key) const {
-    return find_idx_in_bucket(new_key, get_bucket_idx(new_key, buckets)) != -1;
+    int bucket = get_bucket_idx(new_key, buckets);
+    if (tree_sizes[bucket] > 0) {
+        return trees[bucket].find(Elem{new_key, val()});
+    }
+    return find_idx_in_bucket(new_key, bucket) != -1;
 }
 
 
 template<typename key, typename val>
 bool UnorderedMap<key, val>::contains(const key& new_key, const val& new_val) const {
     int bucket = get_bucket_idx(new_key, buckets);
+    if (tree_sizes[bucket] > 0) {
+        return contains(new_key) and get(new_key) == new_val;
+    }
     int idx = find_idx_in_bucket(new_key, bucket);
-    return idx != -1 and v[bucket][idx].second == new_val;
+    return idx != -1 and v[bucket][idx].value == new_val;
 }
 
 
 template<typename key, typename val>
 void UnorderedMap<key, val>::erase(const key& new_key) {
+    if (not contains(new_key)) {
+        throw "Error in method erase: Impossible to call it if key isn't in map";
+    }
     int bucket = get_bucket_idx(new_key, buckets);
-    int idx = find_idx_in_bucket(new_key, bucket);
-    if (idx == -1) {
+    if (tree_sizes[bucket] > 0) {
+        trees[bucket].erase(Elem{new_key, val()});
+        tree_sizes[bucket] -= 1;
+        count -= 1;
+        if (tree_sizes[bucket] < 6) {
+            make_vector(bucket);
+        }
         return;
     }
+    int idx = find_idx_in_bucket(new_key, bucket);
     std::swap(v[bucket][idx], v[bucket].back());
     v[bucket].pop_back();
     count -= 1;
@@ -89,14 +144,10 @@ void UnorderedMap<key, val>::erase(const key& new_key) {
 
 template<typename key, typename val>
 void UnorderedMap<key, val>::erase(const key& new_key, const val& new_val) {
-    int bucket = get_bucket_idx(new_key, buckets);
-    int idx = find_idx_in_bucket(new_key, bucket);
-    if (idx == -1 or not (v[bucket][idx].second == new_val)) {
-        return;
+    if (not contains(new_key, new_val)) {
+        throw "Error in method erase: Impossible to call it if pair isn't in map";
     }
-    std::swap(v[bucket][idx], v[bucket].back());
-    v[bucket].pop_back();
-    count -= 1;
+    erase(new_key);
 }
 
 
@@ -113,13 +164,16 @@ bool UnorderedMap<key, val>::empty() const {
 
 
 template<typename key, typename val>
-const val& UnorderedMap<key, val>::get(const key& k) const {
+val UnorderedMap<key, val>::get(const key& k) const {
     int bucket = get_bucket_idx(k, buckets);
+    if (tree_sizes[bucket] > 0) {
+        return trees[bucket].get(Elem{k, val()}).value;
+    }
     int idx = find_idx_in_bucket(k, bucket);
     if (idx == -1) {
         throw "Error in method get: Impossible to call it if key isn't in map";
     }
-    return v[bucket][idx].second;
+    return v[bucket][idx].value;
 }
 
 
@@ -128,6 +182,8 @@ void UnorderedMap<key, val>::clear() {
     for (auto& bucket : v) {
         bucket.clear();
     }
+    trees = std::vector<BinSearchTree<Elem>>(buckets);
+    tree_sizes.assign(buckets, 0);
     count = 0;
 }
 
@@ -135,9 +191,17 @@ void UnorderedMap<key, val>::clear() {
 template<typename key, typename val>
 void UnorderedMap<key, val>::update(const key& k, const val& new_val) {
     int bucket = get_bucket_idx(k, buckets);
+    if (tree_sizes[bucket] > 0) {
+        if (not contains(k)) {
+            throw "Error in method update: Impossible to call it if key isn't in map";
+        }
+        trees[bucket].erase(Elem{k, val()});
+        trees[bucket].insert(Elem{k, new_val});
+        return;
+    }
     int idx = find_idx_in_bucket(k, bucket);
     if (idx == -1) {
         throw "Error in method update: Impossible to call it if key isn't in map";
     }
-    v[bucket][idx].second = new_val;
+    v[bucket][idx].value = new_val;
 }

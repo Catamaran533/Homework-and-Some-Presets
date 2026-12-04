@@ -1,27 +1,36 @@
+#pragma once
 #include <utility>
 
+template<typename t>
+class BinSearchTree;
+
+template<typename t>
 class Node {
 private:
-    int x;
+    friend class BinSearchTree<t>;
+    t x;
     Node* l = nullptr;
     Node* r = nullptr;
 
-    void insert1(int val);
-    std::pair<int, bool> get_second_max1(Node* root);
+    void insert1(t val);
+    std::pair<t, bool> get_second_max1(Node* root);
 
 public:
-    Node(int x);
+    Node(t x);
     Node(const Node&) = delete;
     Node& operator=(const Node&) = delete;
     ~Node();
 
-    void insert(int val);
-    int get_second_max();
+    void insert(t val);
+    t get_second_max();
 };
 
+template<typename t>
 class BinSearchTree {
 private:
-    Node* root = nullptr;
+    Node<t>* root = nullptr;
+
+    Node<t>* erase(Node<t>* node, t val);
 
 public:
     BinSearchTree() = default;
@@ -29,6 +38,12 @@ public:
     BinSearchTree& operator=(const BinSearchTree&) = delete;
     ~BinSearchTree();
 
-    void insert(int val);
-    int get_second_max();
+    void insert(t val);
+    t get_second_max();
+    bool find(const t& val) const;
+    void erase(t val);
+    t get_root() const;
+    t get(const t& val) const;
 };
+
+#include "BinSearchTree.cpp"
